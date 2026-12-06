@@ -63,10 +63,10 @@ export function ArduinoUnoQModel({ position = [0, 0.06, 0.02], onSelect, selecte
     const t = state.clock.elapsedTime;
     const isProcessing = processing || simState === SIM_STATES.UNOQ_PROCESSING;
     if (procLedRef.current) {
-      procLedRef.current.emissiveIntensity = isProcessing ? 1.8 + Math.sin(t * 18) * 1.4 : 0.4;
+      procLedRef.current.emissiveIntensity = isProcessing ? 1.6 + Math.sin(t * 6.5) * 0.9 : 0.4;
     }
     if (txLedRef.current) {
-      txLedRef.current.emissiveIntensity = isProcessing ? 1.6 + Math.cos(t * 22) * 1.3 : 0.15;
+      txLedRef.current.emissiveIntensity = isProcessing ? 1.5 + Math.cos(t * 7.5) * 0.8 : 0.15;
     }
   });
 
@@ -87,11 +87,11 @@ export function ArduinoUnoQModel({ position = [0, 0.06, 0.02], onSelect, selecte
         document.body.style.cursor = 'default';
       }}
     >
-      {/* Selection highlight halo */}
+      {/* Selection highlight halo (behind PCB to prevent Z-fighting) */}
       {selected && (
-        <mesh position={[0, 0, -0.002]}>
-          <boxGeometry args={[0.236, 0.182, 0.004]} />
-          <meshBasicMaterial color="#56ccf2" transparent opacity={0.45} />
+        <mesh position={[0, 0, -0.008]}>
+          <boxGeometry args={[0.236, 0.182, 0.003]} />
+          <meshBasicMaterial color="#56ccf2" transparent opacity={0.45} depthWrite={false} />
         </mesh>
       )}
 

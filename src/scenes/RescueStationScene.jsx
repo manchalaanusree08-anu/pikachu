@@ -225,9 +225,16 @@ export function RescueStationScene() {
       </mesh>
 
       {/* Large Panoramic Command Display Wall */}
-      <mesh position={[0, 2.45, -4.24]}>
+      <mesh position={[0, 2.45, -4.2]}>
         <planeGeometry args={[8.4, 4.1]} />
-        <meshStandardMaterial map={wallTex} emissiveMap={wallTex} emissive="#ffffff" emissiveIntensity={0.85} />
+        <meshStandardMaterial
+          map={wallTex}
+          emissiveMap={wallTex}
+          emissive="#ffffff"
+          emissiveIntensity={0.85}
+          polygonOffset
+          polygonOffsetFactor={-1}
+        />
       </mesh>
 
       {/* Curved / Angled Operator Consoles & Dual Monitors */}

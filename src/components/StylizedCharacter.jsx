@@ -22,7 +22,6 @@ import {
 export const StylizedCharacter = React.forwardRef(function StylizedCharacter({ phoneRef }, ref) {
   const isPlaying = useSimulationStore((s) => s.isPlaying);
   const currentScene = useSimulationStore((s) => s.currentScene);
-  const sceneTime = useSimulationStore((s) => s.sceneTime);
   const phoneTakenOut = useSimulationStore((s) => s.phoneTakenOut);
 
   const rootRef = useRef();
@@ -210,6 +209,8 @@ export const StylizedCharacter = React.forwardRef(function StylizedCharacter({ p
   useFrame((state, delta) => {
     const dt = isPlaying ? Math.min(delta, 0.05) : 0;
     const t = state.clock.elapsedTime;
+    const storeState = useSimulationStore.getState();
+    const sceneTime = storeState.sceneTime;
 
     // Only show character in outdoor flood scenes (Scenes 1, 2, 8, 9)
     const isOutdoorScene = currentScene === 1 || currentScene === 2 || currentScene >= 8;
@@ -236,12 +237,23 @@ export const StylizedCharacter = React.forwardRef(function StylizedCharacter({ p
       rootRef.current.rotation.y = Math.PI - 0.18;
     }
 
-    // Natural hip bob and weight shift (relaxed upright posture in Scenes 8 & 9)
+    // Stabilize body sway when locked onto phone screen (Scene 1 close-up, Scene 2, Scene 8)
+    const phoneFocusStable =
+      currentScene === 2 || currentScene === 8 || (currentScene === 1 && sceneTime >= 17.8);
     const isRelieved = currentScene >= 8;
+
     if (pelvisRef.current) {
-      const bob = isWalking ? Math.abs(Math.sin(gaitPhase)) * 0.028 : Math.sin(t * 1.9) * 0.005;
+      const bob = isWalking
+        ? Math.abs(Math.sin(gaitPhase)) * 0.028
+        : phoneFocusStable
+          ? 0
+          : Math.sin(t * 1.9) * 0.004;
       pelvisRef.current.position.y = 0.9 + bob;
-      pelvisRef.current.rotation.z = isWalking ? Math.sin(gaitPhase) * 0.035 : Math.sin(t * 0.7) * 0.015;
+      pelvisRef.current.rotation.z = isWalking
+        ? Math.sin(gaitPhase) * 0.035
+        : phoneFocusStable
+          ? 0
+          : Math.sin(t * 0.7) * 0.01;
       pelvisRef.current.rotation.y = isWalking ? Math.cos(gaitPhase) * 0.05 : 0;
     }
 
@@ -263,11 +275,11 @@ export const StylizedCharacter = React.forwardRef(function StylizedCharacter({ p
 
     // Chest breathing + concerned lean vs relieved upright posture
     if (torsoRef.current) {
-      const breathRate = isRelieved ? 1.6 : 2.3;
-      const breath = Math.sin(t * breathRate) * (isRelieved ? 0.018 : 0.014);
+      const breathRate = isRelieved ? 1.6 : 2.1;
+      const breath = phoneFocusStable ? 0 : Math.sin(t * breathRate) * (isRelieved ? 0.015 : 0.011);
       const targetLean = isRelieved ? -0.02 : phoneTakenOut ? 0.07 : 0.04;
       torsoRef.current.rotation.x = THREE.MathUtils.lerp(torsoRef.current.rotation.x, targetLean + breath, 0.08);
-      torsoRef.current.rotation.z = Math.sin(t * 0.9) * 0.01;
+      torsoRef.current.rotation.z = phoneFocusStable ? 0 : Math.sin(t * 0.9) * 0.008;
     }
 
     // Expressive head acting: scan flood -> glance to pocket -> inspect phone -> look up in relief
@@ -342,11 +354,11 @@ export const StylizedCharacter = React.forwardRef(function StylizedCharacter({ p
       backHairGroupRef.current.rotation.x = 0.06 + Math.sin(t * 4.5) * 0.03;
     }
 
-    // Left arm: shields rain (8..13.5s), then reaches across to tap smartphone screen (18..25s), or rests in Scene 9
+    // Left arm: shields rain (8..13.5s), taps edge near bottom of phone (18..21.5s) without covering screen
     if (leftShoulderRef.current && leftElbowRef.current) {
       const shield = currentScene === 1 && sceneTime > 8.0 && sceneTime < 13.5;
-      const tapPhone = currentScene === 1 && sceneTime >= 18.2 && sceneTime <= 24.5;
-      const tapPulse = tapPhone ? Math.sin(t * 4.5) * 0.08 : 0;
+      const tapPhone = currentScene === 1 && sceneTime >= 18.2 && sceneTime <= 21.5;
+      const tapPulse = tapPhone ? Math.sin(t * 4.2) * 0.05 : 0;
 
       let lShoulderX = stride * 0.45;
       let lShoulderZ = 0.1;
@@ -358,11 +370,11 @@ export const StylizedCharacter = React.forwardRef(function StylizedCharacter({ p
         lShoulderZ = 0.24;
         lElbowX = -1.22;
       } else if (tapPhone) {
-        // Left hand reaches naturally in front of chest to interact with the phone in the right hand
-        lShoulderX = -0.56 + tapPulse;
-        lShoulderZ = -0.28;
-        lElbowX = -1.16 - tapPulse;
-        lElbowY = -0.45;
+        // Reaches near lower edge without obstructing display
+        lShoulderX = -0.44 + tapPulse;
+        lShoulderZ = -0.24;
+        lElbowX = -1.02 - tapPulse;
+        lElbowY = -0.42;
       }
 
       leftShoulderRef.current.rotation.x = THREE.MathUtils.lerp(leftShoulderRef.current.rotation.x, lShoulderX, 0.08);
@@ -371,19 +383,19 @@ export const StylizedCharacter = React.forwardRef(function StylizedCharacter({ p
       leftElbowRef.current.rotation.y = THREE.MathUtils.lerp(leftElbowRef.current.rotation.y, lElbowY, 0.08);
     }
 
-    // Right arm: pocket reach (13.8..16s) -> smooth phone draw & presentation (16s+) -> lowered slightly in Scene 9
+    // Right arm: pocket reach (13.8..16s) -> raises phone squarely to chest/eye view for clear reading
     const reachingPocket = currentScene === 1 && sceneTime >= 13.8 && sceneTime < 16.0;
     const holdPhone = (phoneTakenOut && currentScene <= 2) || currentScene === 8;
     const targetDraw = holdPhone ? 1 : 0;
-    phoneDrawBlend.current = THREE.MathUtils.lerp(phoneDrawBlend.current, targetDraw, 0.075);
+    phoneDrawBlend.current = THREE.MathUtils.lerp(phoneDrawBlend.current, targetDraw, 0.08);
     const draw = phoneDrawBlend.current;
 
     if (rightShoulderRef.current && rightElbowRef.current && rightWristRef.current) {
-      let rShoulderX = THREE.MathUtils.lerp(-stride * 0.45, -0.58, draw);
-      let rShoulderZ = THREE.MathUtils.lerp(-0.1, 0.16, draw);
-      let rElbowX = THREE.MathUtils.lerp(-0.18, -1.28, draw);
-      let rElbowY = THREE.MathUtils.lerp(0, 0.34, draw);
-      let rWristX = THREE.MathUtils.lerp(0, 0.18, draw);
+      let rShoulderX = THREE.MathUtils.lerp(-stride * 0.45, -0.74, draw);
+      let rShoulderZ = THREE.MathUtils.lerp(-0.1, 0.14, draw);
+      let rElbowX = THREE.MathUtils.lerp(-0.18, -1.22, draw);
+      let rElbowY = THREE.MathUtils.lerp(0, 0.22, draw);
+      let rWristX = THREE.MathUtils.lerp(0, 0.1, draw);
 
       if (reachingPocket) {
         rShoulderX = 0.22;
@@ -402,10 +414,10 @@ export const StylizedCharacter = React.forwardRef(function StylizedCharacter({ p
 
     if (phoneMountRef.current) {
       const vib =
-        ((phoneTakenOut && sceneTime >= 16 && sceneTime < 18.2) || (currentScene === 8 && state.clock.elapsedTime % 4 < 0.6))
-          ? Math.sin(t * 58) * 0.004
+        phoneTakenOut && sceneTime >= 16 && sceneTime < 17.5
+          ? Math.sin(t * 58) * 0.003
           : 0;
-      phoneMountRef.current.position.x = vib;
+      phoneMountRef.current.position.x = 0.036 + vib;
       phoneMountRef.current.visible = draw > 0.12 || reachingPocket;
     }
   });
@@ -550,8 +562,8 @@ export const StylizedCharacter = React.forwardRef(function StylizedCharacter({ p
             </mesh>
 
             <group ref={headRef} position={[0, 0.165, 0.008]}>
-              {/* Sculpted human anime head */}
-              <mesh geometry={headGeo} castShadow>
+              {/* Sculpted human anime head (castShadow without self-shadow acne flicker) */}
+              <mesh geometry={headGeo} castShadow receiveShadow={false}>
                 <meshToonMaterial color={skinColor} gradientMap={gradientMap} />
               </mesh>
 
@@ -565,42 +577,42 @@ export const StylizedCharacter = React.forwardRef(function StylizedCharacter({ p
                 <meshToonMaterial color="#eab79b" gradientMap={gradientMap} />
               </mesh>
 
-              {/* Layered Expressive Anime Eyes */}
-              <group position={[0.037, 0.004, 0.091]} rotation={[0, 0.16, 0]}>
+              {/* Layered Expressive Anime Eyes (clean depth separation prevents Z-fighting) */}
+              <group position={[0.037, 0.004, 0.093]} rotation={[0, 0.16, 0]}>
                 <mesh>
                   <planeGeometry args={[0.034, 0.027]} />
                   <meshBasicMaterial map={eyeTex} />
                 </mesh>
-                <mesh ref={leftEyelidRef} position={[0, 0.011, 0.002]}>
+                <mesh ref={leftEyelidRef} position={[0, 0.011, 0.0035]}>
                   <planeGeometry args={[0.035, 0.026]} />
-                  <meshToonMaterial color="#eab79b" gradientMap={gradientMap} />
+                  <meshToonMaterial color="#eab79b" gradientMap={gradientMap} polygonOffset polygonOffsetFactor={-1} />
                 </mesh>
               </group>
 
-              <group position={[-0.037, 0.004, 0.091]} rotation={[0, -0.16, 0]}>
+              <group position={[-0.037, 0.004, 0.093]} rotation={[0, -0.16, 0]}>
                 <mesh>
                   <planeGeometry args={[0.034, 0.027]} />
                   <meshBasicMaterial map={eyeTex} />
                 </mesh>
-                <mesh ref={rightEyelidRef} position={[0, 0.011, 0.002]}>
+                <mesh ref={rightEyelidRef} position={[0, 0.011, 0.0035]}>
                   <planeGeometry args={[0.035, 0.026]} />
-                  <meshToonMaterial color="#eab79b" gradientMap={gradientMap} />
+                  <meshToonMaterial color="#eab79b" gradientMap={gradientMap} polygonOffset polygonOffsetFactor={-1} />
                 </mesh>
               </group>
 
               {/* Expressive Arched Eyebrows */}
-              <mesh ref={leftEyebrowRef} position={[0.037, 0.029, 0.092]} rotation={[0, 0.14, -0.22]}>
-                <boxGeometry args={[0.032, 0.0045, 0.006]} />
+              <mesh ref={leftEyebrowRef} position={[0.037, 0.029, 0.098]} rotation={[0, 0.14, -0.22]}>
+                <boxGeometry args={[0.032, 0.0045, 0.005]} />
                 <meshToonMaterial color={hairColor} gradientMap={gradientMap} />
               </mesh>
-              <mesh ref={rightEyebrowRef} position={[-0.037, 0.029, 0.092]} rotation={[0, -0.14, 0.22]}>
-                <boxGeometry args={[0.032, 0.0045, 0.006]} />
+              <mesh ref={rightEyebrowRef} position={[-0.037, 0.029, 0.098]} rotation={[0, -0.14, 0.22]}>
+                <boxGeometry args={[0.032, 0.0045, 0.005]} />
                 <meshToonMaterial color={hairColor} gradientMap={gradientMap} />
               </mesh>
 
               {/* Subtle Expressive Mouth */}
-              <mesh ref={mouthRef} position={[0, -0.056, 0.088]}>
-                <boxGeometry args={[0.022, 0.0045, 0.006]} />
+              <mesh ref={mouthRef} position={[0, -0.056, 0.091]}>
+                <boxGeometry args={[0.022, 0.0045, 0.005]} />
                 <meshBasicMaterial color="#9e5e52" />
               </mesh>
 
@@ -694,25 +706,25 @@ export const StylizedCharacter = React.forwardRef(function StylizedCharacter({ p
                 <RoundedBox args={[0.036, 0.052, 0.052]} radius={0.01} position={[0, -0.02, 0.005]}>
                   <meshToonMaterial color={skinColor} gradientMap={gradientMap} />
                 </RoundedBox>
-                {/* Fingers curled naturally around smartphone back/side */}
+                {/* Fingers cradling behind smartphone sides without covering the display */}
                 {[0.014, 0.004, -0.006, -0.016].map((zOff, i) => (
-                  <mesh key={i} position={[0.018, -0.048, zOff]} rotation={[0, 0, 0.35]}>
-                    <capsuleGeometry args={[0.0065, 0.028, 4, 6]} />
+                  <mesh key={i} position={[0.008, -0.048, zOff]} rotation={[0, 0, 0.22]}>
+                    <capsuleGeometry args={[0.006, 0.026, 4, 6]} />
                     <meshToonMaterial color={skinColor} gradientMap={gradientMap} />
                   </mesh>
                 ))}
-                <mesh position={[-0.012, -0.032, 0.034]} rotation={[0.45, 0, -0.25]}>
-                  <capsuleGeometry args={[0.0075, 0.024, 4, 6]} />
+                <mesh position={[-0.012, -0.036, 0.026]} rotation={[0.35, 0, -0.25]}>
+                  <capsuleGeometry args={[0.007, 0.022, 4, 6]} />
                   <meshToonMaterial color={skinColor} gradientMap={gradientMap} />
                 </mesh>
 
-                {/* Smartphone cradled naturally in palm */}
+                {/* Smartphone cradled upright in palm, screen unobstructed & facing camera */}
                 <group
                   ref={phoneMountRef}
-                  position={[0.036, -0.046, 0.048]}
-                  rotation={[-1.25, Math.PI, 0.08]}
+                  position={[0.036, -0.056, 0.058]}
+                  rotation={[-1.08, Math.PI - 0.12, 0.04]}
                 >
-                  <Smartphone3D ref={phoneRef} />
+                  <Smartphone3D ref={phoneRef} rotation={[0, 0, Math.PI]} />
                 </group>
               </group>
             </group>

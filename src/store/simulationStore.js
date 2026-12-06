@@ -174,13 +174,27 @@ export const useSimulationStore = create((set, get) => ({
       phoneTakenOut: true,
       phoneClicked: true,
       scene1Phase: 'phone_ready',
+      phoneStep: state.sosSent ? 'transmitting' : 'splash',
       isPlaying: true,
       caption: {
-        speaker: 'itantra App',
-        text: 'Cellular connectivity is unavailable. Open Emergency SOS to transmit through iTantra Edge hub HUB_A.',
+        speaker: 'itantra',
+        text: 'Opening the itantra offline application — cellular connectivity is unavailable.',
       },
     });
   },
+
+  finishPhoneSplash: () =>
+    set((s) =>
+      s.phoneStep === 'splash'
+        ? {
+            phoneStep: 'home',
+            caption: {
+              speaker: 'itantra App',
+              text: 'Cellular connectivity is unavailable. Open Emergency SOS to transmit through iTantra Edge hub HUB_A.',
+            },
+          }
+        : {},
+    ),
 
   // Scene 2 Phone Controls
   openSosComposer: () =>
@@ -828,10 +842,11 @@ export const useSimulationStore = create((set, get) => ({
         phoneTakenOut: true,
         phoneClicked: true,
         scene1Phase: 'phone_ready',
+        phoneStep: state.sosSent ? 'transmitting' : 'splash',
         isPlaying: true,
         caption: {
-          speaker: 'itantra App',
-          text: 'Cellular connectivity is unavailable. Configure Emergency SOS and select Satellite Relay.',
+          speaker: 'itantra',
+          text: 'Opening the itantra offline application — cellular connectivity is unavailable.',
         },
       });
     } else if (sceneId === 3) {
@@ -968,7 +983,7 @@ export const useSimulationStore = create((set, get) => ({
       failureMode: FAILURE_MODES.CELLULAR_UNAVAILABLE,
       messageQueue: [],
       deliveredMessageIds: [],
-      phoneStep: 'home',
+      phoneStep: 'splash',
       emergencyType: 'FLOOD',
       locationConfirmed: false,
       satelliteRelaySelected: false,

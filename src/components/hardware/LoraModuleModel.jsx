@@ -44,7 +44,7 @@ export function LoraModuleModel({ position = [-0.21, 0.07, 0.02], onSelect, sele
   useFrame((state) => {
     if (rxLedRef.current) {
       rxLedRef.current.emissiveIntensity = active
-        ? 1.8 + Math.sin(state.clock.elapsedTime * 16) * 1.4
+        ? 1.6 + Math.sin(state.clock.elapsedTime * 6.5) * 0.9
         : 0.35;
     }
   });
@@ -65,9 +65,9 @@ export function LoraModuleModel({ position = [-0.21, 0.07, 0.02], onSelect, sele
       }}
     >
       {selected && (
-        <mesh position={[0, 0, -0.002]}>
-          <boxGeometry args={[0.126, 0.114, 0.004]} />
-          <meshBasicMaterial color="#56ccf2" transparent opacity={0.45} />
+        <mesh position={[0, 0, -0.008]}>
+          <boxGeometry args={[0.126, 0.114, 0.003]} />
+          <meshBasicMaterial color="#56ccf2" transparent opacity={0.45} depthWrite={false} />
         </mesh>
       )}
 

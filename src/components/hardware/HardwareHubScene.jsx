@@ -154,12 +154,12 @@ export function HardwareHubScene() {
 
       {/* Hinged Clear Polycarbonate Front Door */}
       <group ref={doorRef} position={[-0.38, 0, 0.05]}>
-        <mesh position={[0.38, 0, 0]}>
+        <mesh position={[0.38, 0, 0]} renderOrder={4}>
           <boxGeometry args={[0.76, 0.6, 0.014]} />
           <meshPhysicalMaterial
             color="#d8ecff"
             transparent
-            opacity={0.22}
+            opacity={0.2}
             roughness={0.12}
             metalness={0.05}
             depthWrite={false}

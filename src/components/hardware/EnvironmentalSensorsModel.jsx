@@ -26,9 +26,9 @@ export function EnvironmentalSensorsModel({ position = [-0.13, -0.17, 0.02], onS
       }}
     >
       {selected && (
-        <mesh position={[0.06, 0, -0.002]}>
-          <boxGeometry args={[0.32, 0.11, 0.004]} />
-          <meshBasicMaterial color="#56ccf2" transparent opacity={0.4} />
+        <mesh position={[0.06, 0, -0.009]}>
+          <boxGeometry args={[0.32, 0.11, 0.003]} />
+          <meshBasicMaterial color="#56ccf2" transparent opacity={0.4} depthWrite={false} />
         </mesh>
       )}
 

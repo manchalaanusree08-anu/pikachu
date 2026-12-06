@@ -1,18 +1,12 @@
 import React, { useEffect, useRef } from 'react';
 import {
-  Play,
-  Pause,
   RotateCcw,
   RefreshCw,
-  Volume2,
-  VolumeX,
   Subtitles,
-  Speech,
   Info,
   ArrowRight,
   Smartphone,
   AlertTriangle,
-  Sparkles,
 } from 'lucide-react';
 import { useSimulationStore } from '../store/simulationStore';
 import { SCENES, SIM_STATES } from '../simulation/stateMachine';
@@ -77,34 +71,23 @@ export function CinematicTopBar() {
 
 export function CinematicBottomBar() {
   const currentScene = useSimulationStore((s) => s.currentScene);
-  const isPlaying = useSimulationStore((s) => s.isPlaying);
-  const guidedDemoMode = useSimulationStore((s) => s.guidedDemoMode);
   const phoneTakenOut = useSimulationStore((s) => s.phoneTakenOut);
-  const phoneStep = useSimulationStore((s) => s.phoneStep);
-  const simState = useSimulationStore((s) => s.simState);
   const isMuted = useSimulationStore((s) => s.isMuted);
   const narrationEnabled = useSimulationStore((s) => s.narrationEnabled);
   const captionsEnabled = useSimulationStore((s) => s.captionsEnabled);
   const caption = useSimulationStore((s) => s.caption);
 
-  const togglePlay = useSimulationStore((s) => s.togglePlay);
-  const toggleGuidedDemo = useSimulationStore((s) => s.toggleGuidedDemo);
-  const toggleMute = useSimulationStore((s) => s.toggleMute);
-  const toggleNarration = useSimulationStore((s) => s.toggleNarration);
   const toggleCaptions = useSimulationStore((s) => s.toggleCaptions);
   const replayCurrentScene = useSimulationStore((s) => s.replayCurrentScene);
   const restartScenario = useSimulationStore((s) => s.restartScenario);
   const inspectSmartphone = useSimulationStore((s) => s.inspectSmartphone);
-  const openSosComposer = useSimulationStore((s) => s.openSosComposer);
-  const toggleLocationConfirmed = useSimulationStore((s) => s.toggleLocationConfirmed);
-  const toggleSatelliteRelay = useSimulationStore((s) => s.toggleSatelliteRelay);
-  const sendSos = useSimulationStore((s) => s.sendSos);
-  const acknowledgeEmergency = useSimulationStore((s) => s.acknowledgeEmergency);
+  const launchToSatelliteScene = useSimulationStore((s) => s.launchToSatelliteScene);
   const setArchitectureModalOpen = useSimulationStore((s) => s.setArchitectureModalOpen);
   const setFailureLabOpen = useSimulationStore((s) => s.setFailureLabOpen);
 
   const toolbarRef = useRef(null);
 
+  // Preserve internal audio & narration state sync without cluttering the visible HUD
   useEffect(() => {
     soundEngine.setMuted(isMuted);
   }, [isMuted]);
@@ -114,40 +97,6 @@ export function CinematicBottomBar() {
       soundEngine.speakNarration(caption.text, narrationEnabled && !isMuted);
     }
   }, [caption?.text, narrationEnabled, isMuted]);
-
-  // Optional Guided Demonstration Mode for hands-free presentation
-  useEffect(() => {
-    if (!guidedDemoMode || !isPlaying) return undefined;
-    const timer = setTimeout(() => {
-      if (currentScene === 1 && phoneTakenOut) {
-        inspectSmartphone();
-      } else if (currentScene === 2) {
-        if (phoneStep === 'home') openSosComposer();
-        else if (phoneStep === 'compose') {
-          const st = useSimulationStore.getState();
-          if (!st.locationConfirmed) toggleLocationConfirmed();
-          if (!st.satelliteRelaySelected) toggleSatelliteRelay();
-          setTimeout(() => sendSos(), 700);
-        }
-      } else if (currentScene === 6 && simState === SIM_STATES.RESCUE_RECEIVED) {
-        acknowledgeEmergency();
-      }
-    }, 2400);
-    return () => clearTimeout(timer);
-  }, [
-    guidedDemoMode,
-    isPlaying,
-    currentScene,
-    phoneTakenOut,
-    phoneStep,
-    simState,
-    inspectSmartphone,
-    openSosComposer,
-    toggleLocationConfirmed,
-    toggleSatelliteRelay,
-    sendSos,
-    acknowledgeEmergency,
-  ]);
 
   useEffect(() => {
     const bar = toolbarRef.current;
@@ -189,22 +138,6 @@ export function CinematicBottomBar() {
 
   return (
     <div className="hud-bottom">
-      {currentScene === 1 && phoneTakenOut && (
-        <button
-          type="button"
-          className="hud-btn primary sim-hud-interactive"
-          onClick={() => {
-            soundEngine.startRainAmbience();
-            soundEngine.playUiTap();
-            inspectSmartphone();
-          }}
-        >
-          <Smartphone size={16} aria-hidden="true" />
-          Open Smartphone (Scene 2)
-          <ArrowRight size={15} aria-hidden="true" />
-        </button>
-      )}
-
       {captionsEnabled && caption?.text && (
         <div className="caption-box" role="region" aria-label="Story captions" aria-live="polite">
           <span className="caption-speaker">{caption.speaker}</span>
@@ -216,132 +149,97 @@ export function CinematicBottomBar() {
         ref={toolbarRef}
         className="controls-toolbar sim-hud-interactive"
         role="toolbar"
-        aria-label="Simulation playback and accessibility controls"
+        aria-label="Simulation story controls"
       >
-        <div className="toolbar-group" role="group" aria-label="Playback">
+        {currentScene === 1 && phoneTakenOut && (
           <button
             type="button"
-            className="hud-btn"
-            aria-pressed={!isPlaying}
+            className="hud-btn primary"
             onClick={() => {
               soundEngine.startRainAmbience();
               soundEngine.playUiTap();
-              togglePlay();
+              inspectSmartphone();
             }}
           >
-            {isPlaying ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-            <span>{isPlaying ? 'Pause' : 'Play'}</span>
+            <Smartphone size={14} aria-hidden="true" />
+            <span>Continue</span>
+            <ArrowRight size={14} aria-hidden="true" />
           </button>
+        )}
 
+        {currentScene === 3 && (
           <button
             type="button"
-            className="hud-btn"
+            className="hud-btn primary"
             onClick={() => {
-              soundEngine.startRainAmbience();
-              soundEngine.playUiTap();
-              replayCurrentScene();
+              soundEngine.playSosTransmission();
+              launchToSatelliteScene();
             }}
           >
-            <RotateCcw size={14} aria-hidden="true" />
-            <span>Replay Scene</span>
+            <span>Continue</span>
+            <ArrowRight size={14} aria-hidden="true" />
           </button>
+        )}
 
-          <button
-            type="button"
-            className="hud-btn"
-            onClick={() => {
-              soundEngine.startRainAmbience();
-              soundEngine.playUiTap();
-              restartScenario();
-            }}
-          >
-            <RefreshCw size={14} aria-hidden="true" />
-            <span>Restart</span>
-          </button>
+        <button
+          type="button"
+          className="hud-btn"
+          onClick={() => {
+            soundEngine.startRainAmbience();
+            soundEngine.playUiTap();
+            replayCurrentScene();
+          }}
+        >
+          <RotateCcw size={14} aria-hidden="true" />
+          <span>Replay Scene</span>
+        </button>
 
-          <button
-            type="button"
-            className="hud-btn"
-            aria-pressed={guidedDemoMode}
-            title="Toggle automatic guided demonstration mode"
-            onClick={() => {
-              soundEngine.startRainAmbience();
-              soundEngine.playUiTap();
-              toggleGuidedDemo();
-            }}
-          >
-            <Sparkles size={14} aria-hidden="true" />
-            <span>Demo Auto</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          className="hud-btn"
+          onClick={() => {
+            soundEngine.startRainAmbience();
+            soundEngine.playUiTap();
+            restartScenario();
+          }}
+        >
+          <RefreshCw size={14} aria-hidden="true" />
+          <span>Restart Experience</span>
+        </button>
 
-        <span className="toolbar-sep" role="separator" aria-orientation="vertical" />
+        <button
+          type="button"
+          className="hud-btn"
+          aria-pressed={captionsEnabled}
+          onClick={toggleCaptions}
+        >
+          <Subtitles size={14} aria-hidden="true" />
+          <span>Captions</span>
+        </button>
 
-        <div className="toolbar-group" role="group" aria-label="Audio and captions">
-          <button
-            type="button"
-            className="hud-btn"
-            aria-pressed={!isMuted}
-            onClick={() => {
-              soundEngine.startRainAmbience();
-              toggleMute();
-            }}
-          >
-            {isMuted ? <VolumeX size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
-            <span>{isMuted ? 'Sound Off' : 'Sound'}</span>
-          </button>
+        <button
+          type="button"
+          className="hud-btn"
+          onClick={() => {
+            soundEngine.playUiTap();
+            setFailureLabOpen(true);
+          }}
+        >
+          <AlertTriangle size={14} color="#ebb86c" aria-hidden="true" />
+          <span>Failure Simulation</span>
+        </button>
 
-          <button
-            type="button"
-            className="hud-btn"
-            aria-pressed={narrationEnabled}
-            onClick={() => {
-              soundEngine.startRainAmbience();
-              toggleNarration();
-            }}
-          >
-            <Speech size={14} aria-hidden="true" />
-            <span>Voice</span>
-          </button>
-
-          <button
-            type="button"
-            className="hud-btn"
-            aria-pressed={captionsEnabled}
-            onClick={toggleCaptions}
-          >
-            <Subtitles size={14} aria-hidden="true" />
-            <span>Captions</span>
-          </button>
-        </div>
-
-        <span className="toolbar-sep" role="separator" aria-orientation="vertical" />
-
-        <div className="toolbar-group" role="group" aria-label="Architecture and failure mode">
-          <button
-            type="button"
-            className="hud-btn"
-            onClick={() => {
-              soundEngine.playUiTap();
-              setFailureLabOpen(true);
-            }}
-          >
-            <AlertTriangle size={14} color="#ebb86c" aria-hidden="true" />
-            <span>What If Fails?</span>
-          </button>
-
-          <button
-            type="button"
-            className="hud-btn"
-            onClick={() => {
-              soundEngine.playUiTap();
-              setArchitectureModalOpen(true);
-            }}
-          >
-            <Info size={14} aria-hidden="true" />
-            <span>Architecture</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          className="hud-btn"
+          onClick={() => {
+            soundEngine.playUiTap();
+            setArchitectureModalOpen(true);
+          }}
+        >
+          <Info size={14} aria-hidden="true" />
+          <span>Architecture</span>
+        </button>
       </div>
     </div>
   );

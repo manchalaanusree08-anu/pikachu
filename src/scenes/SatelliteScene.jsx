@@ -192,6 +192,7 @@ function LeoSatelliteModel({ sat, isSelected, linkAvailable, onSelect, positionR
             side={THREE.DoubleSide}
             transparent
             opacity={0.85}
+            depthWrite={false}
           />
         </mesh>
       )}
@@ -241,7 +242,10 @@ export function SatelliteScene() {
   const tempGwWorld = useMemo(() => new THREE.Vector3(), []);
   const tempPacketPos = useMemo(() => new THREE.Vector3(), []);
 
-  const visible = currentScene === 4 || (currentScene === 7 && true);
+  const uplinkPositions = useMemo(() => new Float32Array(6), []);
+  const downlinkPositions = useMemo(() => new Float32Array(6), []);
+
+  const visible = currentScene === 4;
 
   useFrame((state, delta) => {
     if (!visible) return;
@@ -258,14 +262,22 @@ export function SatelliteScene() {
       tempHubWorld.copy(hubSurface).applyMatrix4(earthRef.current.matrix);
       tempGwWorld.copy(gatewaySurface).applyMatrix4(earthRef.current.matrix);
 
-      // Update dynamic uplink & downlink beams in SatelliteScene local space
+      // Update dynamic uplink & downlink beams in place (zero per-frame geometry allocation)
       if (uplinkLineRef.current) {
-        const pts = [tempHubWorld.clone(), satPosRef.current.clone()];
-        uplinkLineRef.current.geometry.setFromPoints(pts);
+        const attr = uplinkLineRef.current.geometry.attributes.position;
+        if (attr) {
+          attr.setXYZ(0, tempHubWorld.x, tempHubWorld.y, tempHubWorld.z);
+          attr.setXYZ(1, satPosRef.current.x, satPosRef.current.y, satPosRef.current.z);
+          attr.needsUpdate = true;
+        }
       }
       if (downlinkLineRef.current) {
-        const pts = [satPosRef.current.clone(), tempGwWorld.clone()];
-        downlinkLineRef.current.geometry.setFromPoints(pts);
+        const attr = downlinkLineRef.current.geometry.attributes.position;
+        if (attr) {
+          attr.setXYZ(0, satPosRef.current.x, satPosRef.current.y, satPosRef.current.z);
+          attr.setXYZ(1, tempGwWorld.x, tempGwWorld.y, tempGwWorld.z);
+          attr.needsUpdate = true;
+        }
       }
 
       // Animate packet IT-10025 (Scene 4 forward, or Scene 7 reverse!)
@@ -366,11 +378,25 @@ export function SatelliteScene() {
 
       {/* Dynamic Uplink & Downlink Beams */}
       <line ref={uplinkLineRef}>
-        <bufferGeometry />
+        <bufferGeometry>
+          <bufferAttribute
+            attach="attributes-position"
+            count={2}
+            array={uplinkPositions}
+            itemSize={3}
+          />
+        </bufferGeometry>
         <lineBasicMaterial color={isFailed ? '#ef4444' : '#56ccf2'} transparent opacity={0.85} />
       </line>
       <line ref={downlinkLineRef}>
-        <bufferGeometry />
+        <bufferGeometry>
+          <bufferAttribute
+            attach="attributes-position"
+            count={2}
+            array={downlinkPositions}
+            itemSize={3}
+          />
+        </bufferGeometry>
         <lineBasicMaterial color={isFailed ? '#ef4444' : '#34d399'} transparent opacity={0.85} />
       </line>
 

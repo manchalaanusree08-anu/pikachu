@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   CheckCircle2,
   MapPin,
@@ -36,12 +36,22 @@ export function SmartphoneAppUI() {
   const sosSent = useSimulationStore((s) => s.sosSent);
   const packetProgress = useSimulationStore((s) => s.packetProgress);
 
+  const finishPhoneSplash = useSimulationStore((s) => s.finishPhoneSplash);
   const openSosComposer = useSimulationStore((s) => s.openSosComposer);
   const setEmergencyType = useSimulationStore((s) => s.setEmergencyType);
   const toggleLocationConfirmed = useSimulationStore((s) => s.toggleLocationConfirmed);
   const toggleSatelliteRelay = useSimulationStore((s) => s.toggleSatelliteRelay);
   const sendSos = useSimulationStore((s) => s.sendSos);
   const jumpToScene = useSimulationStore((s) => s.jumpToScene);
+
+  // Automatic smooth splash-to-SOS transition after official itantra logo settles
+  useEffect(() => {
+    if (currentScene !== 2 || phoneStep !== 'splash') return undefined;
+    const timer = setTimeout(() => {
+      finishPhoneSplash();
+    }, 2200);
+    return () => clearTimeout(timer);
+  }, [currentScene, phoneStep, finishPhoneSplash]);
 
   if (currentScene !== 2) return null;
 
@@ -82,69 +92,93 @@ export function SmartphoneAppUI() {
           <span style={{ color: '#56ccf2' }}>LoRa READY</span>
         </div>
 
-        {/* App Header featuring Official Circular Dark-Green itantra Logo */}
-        <header className="phone-app-header">
-          <ITantraLogo size={34} showWordmark showEdge={false} />
-          <span className="phone-offline-pill">
-            <span
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                background: '#ebb86c',
-              }}
-              aria-hidden="true"
-            />
-            OFFLINE
-          </span>
-        </header>
-
-        {/* Scrollable Screen Content */}
-        <div className="phone-scroll-body">
-          {/* Required Cellular Unavailability Explanation Banner */}
-          <div className="phone-card alert-banner">
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-              <SignalZero size={16} color="#f87171" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-              <p style={{ margin: 0, fontSize: '0.72rem', lineHeight: 1.4, color: '#fecdd3' }}>
-                <strong>Cellular connectivity is unavailable.</strong> Your emergency message will be
-                transmitted through the nearby <strong>iTantra Edge hub (HUB_A)</strong>.
-              </p>
+        {/* Shot 4: Official itantra Logo Application Launch Splash */}
+        {phoneStep === 'splash' ? (
+          <div className="phone-splash-screen">
+            <div className="phone-splash-logo-wrap">
+              <ITantraLogo size={82} vertical showWordmark showEdge={false} />
             </div>
+            <p className="phone-splash-sub">iTantra Edge · Offline Disaster Radio</p>
+            <div className="phone-splash-bar" aria-hidden="true">
+              <div className="phone-splash-bar-fill" />
+            </div>
+            <button
+              type="button"
+              className="hud-btn"
+              style={{ marginTop: 18, fontSize: '0.72rem' }}
+              onClick={() => {
+                soundEngine.playUiTap();
+                finishPhoneSplash();
+              }}
+            >
+              Enter App
+            </button>
           </div>
-
-          {phoneStep === 'home' && (
-            <>
-              {/* Emergency SOS Callout Card */}
-              <div className="phone-card alert-banner" style={{ padding: '13px 13px' }}>
-                <div
+        ) : (
+          <>
+            {/* App Header featuring Official Circular Dark-Green itantra Logo */}
+            <header className="phone-app-header">
+              <ITantraLogo size={34} showWordmark showEdge={false} />
+              <span className="phone-offline-pill">
+                <span
                   style={{
-                    fontSize: '0.65rem',
-                    fontWeight: 800,
-                    letterSpacing: '0.1em',
-                    color: '#f87171',
-                    marginBottom: 4,
+                    width: 6,
+                    height: 6,
+                    borderRadius: '50%',
+                    background: '#ebb86c',
                   }}
-                >
-                  I AM IN DANGER
+                  aria-hidden="true"
+                />
+                OFFLINE
+              </span>
+            </header>
+
+            {/* Scrollable Screen Content */}
+            <div className="phone-scroll-body">
+              {/* Required Cellular Unavailability Explanation Banner */}
+              <div className="phone-card alert-banner">
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                  <SignalZero size={16} color="#f87171" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                  <p style={{ margin: 0, fontSize: '0.72rem', lineHeight: 1.4, color: '#fecdd3' }}>
+                    <strong>Cellular connectivity is unavailable.</strong> Your emergency message will be
+                    transmitted through the nearby <strong>iTantra Edge hub (HUB_A)</strong>.
+                  </p>
                 </div>
-                <div style={{ fontSize: '0.92rem', fontWeight: 700, marginBottom: 4 }}>
-                  Send SOS to the nearest iTantra Edge Hub
-                </div>
-                <p style={{ margin: '0 0 11px', fontSize: '0.71rem', color: '#cbd5e1', lineHeight: 1.4 }}>
-                  S-NeTRA compresses your distress payload into a compact binary frame for LoRa →
-                  Arduino UNO Q → Satellite Modem relay.
-                </p>
-                <button
-                  type="button"
-                  className="phone-sos-btn"
-                  onClick={() => {
-                    soundEngine.playUiTap();
-                    openSosComposer();
-                  }}
-                >
-                  OPEN EMERGENCY SOS
-                </button>
               </div>
+
+              {phoneStep === 'home' && (
+                <>
+                  {/* Prominent EMERGENCY SOS Button Card */}
+                  <div className="phone-card alert-banner" style={{ padding: '13px 13px' }}>
+                    <div
+                      style={{
+                        fontSize: '0.65rem',
+                        fontWeight: 800,
+                        letterSpacing: '0.1em',
+                        color: '#f87171',
+                        marginBottom: 4,
+                      }}
+                    >
+                      I AM IN DANGER
+                    </div>
+                    <div style={{ fontSize: '0.92rem', fontWeight: 700, marginBottom: 4 }}>
+                      Send SOS to the nearest iTantra Edge Hub
+                    </div>
+                    <p style={{ margin: '0 0 11px', fontSize: '0.71rem', color: '#cbd5e1', lineHeight: 1.4 }}>
+                      S-NeTRA compresses your distress payload into a compact binary frame for LoRa →
+                      Arduino UNO Q → Satellite Modem relay.
+                    </p>
+                    <button
+                      type="button"
+                      className="phone-sos-btn"
+                      onClick={() => {
+                        soundEngine.playUiTap();
+                        openSosComposer();
+                      }}
+                    >
+                      EMERGENCY SOS
+                    </button>
+                  </div>
 
               {/* Network & Relay Status Block */}
               <div className="phone-card" style={{ display: 'grid', gap: 5, fontSize: '0.71rem' }}>
@@ -356,23 +390,25 @@ export function SmartphoneAppUI() {
               </button>
             </>
           )}
-        </div>
+            </div>
 
-        {/* Bottom Navigation Pill */}
-        <nav className="phone-bottom-nav" aria-label="Phone application sections">
-          <div className="phone-nav-item">
-            <Smartphone size={15} aria-hidden="true" />
-            <span>Chats</span>
-          </div>
-          <div className="phone-nav-item" data-active="true">
-            <Radio size={15} aria-hidden="true" />
-            <span>Link / SOS</span>
-          </div>
-          <div className="phone-nav-item">
-            <HeartPulse size={15} aria-hidden="true" />
-            <span>Health</span>
-          </div>
-        </nav>
+            {/* Bottom Navigation Pill */}
+            <nav className="phone-bottom-nav" aria-label="Phone application sections">
+              <div className="phone-nav-item">
+                <Smartphone size={15} aria-hidden="true" />
+                <span>Chats</span>
+              </div>
+              <div className="phone-nav-item" data-active="true">
+                <Radio size={15} aria-hidden="true" />
+                <span>Link / SOS</span>
+              </div>
+              <div className="phone-nav-item">
+                <HeartPulse size={15} aria-hidden="true" />
+                <span>Health</span>
+              </div>
+            </nav>
+          </>
+        )}
       </section>
     </div>
   );

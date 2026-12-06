@@ -166,7 +166,7 @@ function FloodedBuilding({ position, size, windowsLit = [], awningColor = '#2835
         <meshStandardMaterial color="#121822" roughness={0.35} />
       </mesh>
       {/* Ground-floor awning half-submerged */}
-      <mesh position={[0, 1.55, d / 2 + 0.35]} rotation={[0.16, 0, 0]} castShadow>
+      <mesh position={[0, 1.55, d / 2 + 0.36]} rotation={[0.16, 0, 0]} castShadow>
         <boxGeometry args={[w * 0.85, 0.1, 0.8]} />
         <meshStandardMaterial color={awningColor} roughness={0.5} />
       </mesh>
@@ -179,20 +179,22 @@ function FloodedBuilding({ position, size, windowsLit = [], awningColor = '#2835
         <boxGeometry args={[0.9, 0.5, 0.8]} />
         <meshStandardMaterial color="#384354" roughness={0.6} />
       </mesh>
-      {/* Recessed Window Grid (skip ground level which is submerged) */}
+      {/* Recessed Window Grid (clear of damp band to avoid Z-fighting) */}
       {Array.from({ length: rows - 1 }).map((_, rIdx) => {
         const y = 2.5 + rIdx * 2.0;
         return Array.from({ length: cols }).map((__, cIdx) => {
           const x = (cIdx - (cols - 1) / 2) * 1.5;
           const lit = windowsLit.includes(`${rIdx}-${cIdx}`);
           return (
-            <mesh key={`${rIdx}-${cIdx}`} position={[x, y, d / 2 + 0.02]}>
+            <mesh key={`${rIdx}-${cIdx}`} position={[x, y, d / 2 + 0.038]}>
               <planeGeometry args={[0.78, 1.05]} />
               <meshStandardMaterial
                 color={lit ? '#ffd38c' : '#0f1622'}
                 emissive={lit ? '#ff9f3c' : '#000000'}
                 emissiveIntensity={lit ? 1.55 : 0}
                 roughness={0.2}
+                polygonOffset
+                polygonOffsetFactor={-1}
               />
             </mesh>
           );
@@ -253,7 +255,6 @@ function SubmergedVehicle({ position, rotation, color = '#3c4d63', hazardOn = tr
 
 export function FloodEnvironment({ children }) {
   const isPlaying = useSimulationStore((s) => s.isPlaying);
-  const sceneTime = useSimulationStore((s) => s.sceneTime);
   const currentScene = useSimulationStore((s) => s.currentScene);
 
   const lightningLightRef = useRef();
@@ -320,7 +321,8 @@ export function FloodEnvironment({ children }) {
     skyUniforms.uTime.value += dt;
 
     // Floodwater rises visibly around the elevated survivor causeway island (island top is y=0.28)
-    const riseProgress = currentScene === 1 ? Math.min(sceneTime / 32, 1) : 1;
+    const st = useSimulationStore.getState();
+    const riseProgress = st.currentScene === 1 ? Math.min(st.sceneTime / 32, 1) : 1;
     const waterY = THREE.MathUtils.lerp(0.02, 0.17, riseProgress);
     if (waterMeshRef.current) {
       waterMeshRef.current.position.y = waterY;
@@ -331,22 +333,22 @@ export function FloodEnvironment({ children }) {
       ls.nextFlash -= dt;
       if (ls.nextFlash <= 0) {
         ls.intensity = 1.0;
-        ls.nextFlash = 6.5 + Math.random() * 6.0;
+        ls.nextFlash = 8.5 + Math.random() * 6.0;
         soundEngine.playThunder();
       } else {
         ls.intensity = Math.max(0, ls.intensity - dt * 3.8);
       }
-      const flashVal = ls.intensity > 0.55 && ls.intensity < 0.72 ? ls.intensity * 0.35 : ls.intensity;
+      const flashVal = ls.intensity > 0.55 && ls.intensity < 0.72 ? ls.intensity * 0.45 : ls.intensity;
       waterUniforms.uLightning.value = flashVal;
       skyUniforms.uLightning.value = flashVal;
       if (lightningLightRef.current) {
-        lightningLightRef.current.intensity = flashVal * 5.6;
+        lightningLightRef.current.intensity = flashVal * 5.2;
       }
     }
 
+    // Smooth atmospheric streetlight glow (no harsh strobing flicker)
     if (streetLightRef.current) {
-      const flicker = Math.sin(t * 17.0) * Math.sin(t * 43.0) > 0.92 ? 0.55 : 1.0;
-      streetLightRef.current.intensity = 18.0 * flicker;
+      streetLightRef.current.intensity = 17.5 + Math.sin(t * 2.2) * 0.8;
     }
 
     if (hubBeaconRef.current) {
@@ -407,7 +409,7 @@ export function FloodEnvironment({ children }) {
         }
         const p = splashData[idx + 2];
         const scale = 0.08 + p * 0.42;
-        dummy.position.set(splashData[idx + 0], waterY + 0.014, splashData[idx + 1]);
+        dummy.position.set(splashData[idx + 0], waterY + 0.058, splashData[idx + 1]);
         dummy.rotation.set(-Math.PI / 2, 0, 0);
         dummy.scale.set(scale, scale, 1);
         dummy.updateMatrix();
@@ -445,6 +447,8 @@ export function FloodEnvironment({ children }) {
         intensity={1.2}
         color="#87b8f2"
         castShadow
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.025}
         shadow-mapSize={[1024, 1024]}
         shadow-camera-near={1}
         shadow-camera-far={50}
@@ -489,7 +493,7 @@ export function FloodEnvironment({ children }) {
       </group>
 
       {/* Rushing GLSL Floodwater Plane */}
-      <mesh ref={waterMeshRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, -6]}>
+      <mesh ref={waterMeshRef} renderOrder={1} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, -6]}>
         <planeGeometry args={[84, 84, 110, 110]} />
         <shaderMaterial
           transparent
@@ -639,13 +643,21 @@ export function FloodEnvironment({ children }) {
       </mesh>
 
       {/* Rain Streaks & Water Splashes */}
-      <instancedMesh ref={rainRef} args={[null, null, RAIN_COUNT]} frustumCulled={false}>
+      <instancedMesh ref={rainRef} renderOrder={2} args={[null, null, RAIN_COUNT]} frustumCulled={false}>
         <cylinderGeometry args={[0.0055, 0.0055, 0.65, 4]} />
         <meshBasicMaterial color="#9cc5f0" transparent opacity={0.36} depthWrite={false} />
       </instancedMesh>
-      <instancedMesh ref={splashRef} args={[null, null, SPLASH_COUNT]} frustumCulled={false}>
+      <instancedMesh ref={splashRef} renderOrder={3} args={[null, null, SPLASH_COUNT]} frustumCulled={false}>
         <ringGeometry args={[0.76, 1.0, 16]} />
-        <meshBasicMaterial color="#9cd0ff" transparent opacity={0.28} side={THREE.DoubleSide} depthWrite={false} />
+        <meshBasicMaterial
+          color="#9cd0ff"
+          transparent
+          opacity={0.26}
+          side={THREE.DoubleSide}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-1}
+        />
       </instancedMesh>
     </group>
   );

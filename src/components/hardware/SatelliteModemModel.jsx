@@ -36,7 +36,7 @@ export function SatelliteModemModel({ position = [0.22, 0.05, 0.025], onSelect, 
   useFrame((state) => {
     if (txLedRef.current) {
       txLedRef.current.emissiveIntensity = active
-        ? 2.0 + Math.sin(state.clock.elapsedTime * 14) * 1.4
+        ? 1.7 + Math.sin(state.clock.elapsedTime * 6.5) * 0.9
         : 0.25;
     }
   });
@@ -57,9 +57,9 @@ export function SatelliteModemModel({ position = [0.22, 0.05, 0.025], onSelect, 
       }}
     >
       {selected && (
-        <mesh position={[0, 0, -0.004]}>
-          <boxGeometry args={[0.148, 0.168, 0.004]} />
-          <meshBasicMaterial color="#ebb86c" transparent opacity={0.45} />
+        <mesh position={[0, 0, -0.02]}>
+          <boxGeometry args={[0.148, 0.168, 0.003]} />
+          <meshBasicMaterial color="#ebb86c" transparent opacity={0.45} depthWrite={false} />
         </mesh>
       )}
 

@@ -125,10 +125,9 @@ export const Smartphone3D = React.forwardRef(function Smartphone3D(props, ref) {
   const ackTexture = useMemo(() => createPhoneCanvasTexture('ack'), []);
   const activeTex = currentScene >= 8 ? ackTexture : alertTexture;
 
-  useFrame((state) => {
+  useFrame(() => {
     if (screenGlowRef.current) {
-      const pulse = 0.85 + 0.25 * Math.sin(state.clock.elapsedTime * 3.5);
-      screenGlowRef.current.intensity = phoneTakenOut || currentScene >= 8 ? 1.5 * pulse : 0;
+      screenGlowRef.current.intensity = phoneTakenOut || currentScene >= 8 ? 0.28 : 0;
     }
   });
 
@@ -170,15 +169,13 @@ export const Smartphone3D = React.forwardRef(function Smartphone3D(props, ref) {
         <meshStandardMaterial color="#11151d" metalness={0.6} roughness={0.2} />
       </RoundedBox>
 
-      <mesh position={[0, 0, 0.0058]}>
+      <mesh position={[0, 0, 0.0062]}>
         <planeGeometry args={[0.07, 0.148]} />
-        <meshStandardMaterial
+        <meshBasicMaterial
           map={activeTex}
-          emissiveMap={activeTex}
-          emissive="#ffffff"
-          emissiveIntensity={currentScene === 2 ? 0.45 : 1.05}
-          roughness={0.14}
-          metalness={0.05}
+          toneMapped={false}
+          polygonOffset
+          polygonOffsetFactor={-1}
         />
       </mesh>
 
@@ -191,7 +188,7 @@ export const Smartphone3D = React.forwardRef(function Smartphone3D(props, ref) {
       />
 
       {currentScene === 1 && (scene1Phase === 'phone_reveal' || scene1Phase === 'phone_ready') && (
-        <Html position={[0, 0.135, 0.02]} center distanceFactor={1.25}>
+        <Html position={[0, 0.105, 0.015]} center>
           <button
             type="button"
             className="hotspot-badge"
@@ -203,7 +200,7 @@ export const Smartphone3D = React.forwardRef(function Smartphone3D(props, ref) {
             }}
           >
             <span className="hotspot-ring" aria-hidden="true" />
-            Click Phone to Open itantra
+            Open itantra App
           </button>
         </Html>
       )}
