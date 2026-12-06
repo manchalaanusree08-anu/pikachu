@@ -14,6 +14,12 @@ import {
   createSculptedTorsoGeometry,
 } from '../assets/animeCharacterBuilder';
 
+function dampVal(current, target, lambda, dt) {
+  if (dt <= 0) return current;
+  if (Math.abs(current - target) < 1e-4) return target;
+  return THREE.MathUtils.lerp(current, target, 1 - Math.exp(-lambda * dt));
+}
+
 /**
  * Human-proportioned 3D anime film character (~1.74m tall, 1:7.2 head ratio)
  * wearing a detailed wet waterproof rescue parka, reflective safety strips,
@@ -259,17 +265,19 @@ export const StylizedCharacter = React.forwardRef(function StylizedCharacter({ p
 
     // Leg & knee articulation
     if (leftHipRef.current && leftKneeRef.current && rightHipRef.current && rightKneeRef.current) {
-      leftHipRef.current.rotation.x = THREE.MathUtils.lerp(leftHipRef.current.rotation.x, isWalking ? stride : -0.05, 0.12);
-      leftKneeRef.current.rotation.x = THREE.MathUtils.lerp(
+      leftHipRef.current.rotation.x = dampVal(leftHipRef.current.rotation.x, isWalking ? stride : -0.05, 8.5, dt);
+      leftKneeRef.current.rotation.x = dampVal(
         leftKneeRef.current.rotation.x,
         isWalking ? Math.max(0, -stride * 1.25) : 0.08,
-        0.12,
+        8.5,
+        dt,
       );
-      rightHipRef.current.rotation.x = THREE.MathUtils.lerp(rightHipRef.current.rotation.x, isWalking ? -stride : 0.06, 0.12);
-      rightKneeRef.current.rotation.x = THREE.MathUtils.lerp(
+      rightHipRef.current.rotation.x = dampVal(rightHipRef.current.rotation.x, isWalking ? -stride : 0.06, 8.5, dt);
+      rightKneeRef.current.rotation.x = dampVal(
         rightKneeRef.current.rotation.x,
         isWalking ? Math.max(0, stride * 1.25) : 0.04,
-        0.12,
+        8.5,
+        dt,
       );
     }
 
@@ -278,11 +286,11 @@ export const StylizedCharacter = React.forwardRef(function StylizedCharacter({ p
       const breathRate = isRelieved ? 1.6 : 2.1;
       const breath = phoneFocusStable ? 0 : Math.sin(t * breathRate) * (isRelieved ? 0.015 : 0.011);
       const targetLean = isRelieved ? -0.02 : phoneTakenOut ? 0.07 : 0.04;
-      torsoRef.current.rotation.x = THREE.MathUtils.lerp(torsoRef.current.rotation.x, targetLean + breath, 0.08);
-      torsoRef.current.rotation.z = phoneFocusStable ? 0 : Math.sin(t * 0.9) * 0.008;
+      torsoRef.current.rotation.x = dampVal(torsoRef.current.rotation.x, targetLean + breath, 7.0, dt);
+      torsoRef.current.rotation.z = phoneFocusStable ? dampVal(torsoRef.current.rotation.z, 0, 8.0, dt) : Math.sin(t * 0.9) * 0.008;
     }
 
-    // Expressive head acting: scan flood -> glance to pocket -> inspect phone -> look up in relief
+    // Expressive head acting: scan flood -> glance to pocket -> steady gaze on phone -> look up in relief
     if (headRef.current) {
       let targetYaw = 0;
       let targetPitch = 0;
@@ -291,43 +299,34 @@ export const StylizedCharacter = React.forwardRef(function StylizedCharacter({ p
           targetYaw = Math.sin(t * 0.85) * 0.44;
           targetPitch = 0.08 + Math.sin(t * 0.55) * 0.08;
         } else if (sceneTime < 15.8) {
-          // Glances down toward right jacket pocket before reaching in
           targetYaw = -0.32;
           targetPitch = 0.32;
-        } else if (sceneTime < 22.0) {
-          // Looks intently down at the drawn smartphone
-          targetYaw = -0.06;
-          targetPitch = 0.34;
         } else {
-          // Glances hopefully toward HUB_A mast then back to screen
-          const glance = Math.sin((sceneTime - 22) * 0.65) > 0.35 ? 1 : 0;
-          targetYaw = glance ? -0.45 : -0.06;
-          targetPitch = glance ? 0.02 : 0.3;
+          targetYaw = -0.06;
+          targetPitch = 0.3;
         }
       } else if (currentScene === 8) {
-        // Reads acknowledgement on phone, then lifts head with relief
         targetYaw = -0.05;
         targetPitch = 0.22;
       } else if (currentScene === 9) {
-        // Looks out across floodwater toward the approaching rescue boat
         targetYaw = 0.14;
         targetPitch = -0.04;
       } else {
         targetYaw = -0.08;
         targetPitch = 0.28;
       }
-      headRef.current.rotation.y = THREE.MathUtils.lerp(headRef.current.rotation.y, targetYaw, 0.075);
-      headRef.current.rotation.x = THREE.MathUtils.lerp(headRef.current.rotation.x, targetPitch, 0.075);
+      headRef.current.rotation.y = dampVal(headRef.current.rotation.y, targetYaw, 6.5, dt);
+      headRef.current.rotation.x = dampVal(headRef.current.rotation.x, targetPitch, 6.5, dt);
     }
 
     // Facial expressions: worried brow frown (Scenes 1-2) -> relieved raised arch (Scenes 8-9)
     if (leftEyebrowRef.current && rightEyebrowRef.current) {
       const browTilt = isRelieved ? 0.12 : -0.24;
-      leftEyebrowRef.current.rotation.z = THREE.MathUtils.lerp(leftEyebrowRef.current.rotation.z, browTilt, 0.08);
-      rightEyebrowRef.current.rotation.z = THREE.MathUtils.lerp(rightEyebrowRef.current.rotation.z, -browTilt, 0.08);
+      leftEyebrowRef.current.rotation.z = dampVal(leftEyebrowRef.current.rotation.z, browTilt, 7.0, dt);
+      rightEyebrowRef.current.rotation.z = dampVal(rightEyebrowRef.current.rotation.z, -browTilt, 7.0, dt);
       const browY = isRelieved ? 0.033 : 0.029;
-      leftEyebrowRef.current.position.y = THREE.MathUtils.lerp(leftEyebrowRef.current.position.y, browY, 0.08);
-      rightEyebrowRef.current.position.y = THREE.MathUtils.lerp(rightEyebrowRef.current.position.y, browY, 0.08);
+      leftEyebrowRef.current.position.y = dampVal(leftEyebrowRef.current.position.y, browY, 7.0, dt);
+      rightEyebrowRef.current.position.y = dampVal(rightEyebrowRef.current.position.y, browY, 7.0, dt);
     }
     if (mouthRef.current) {
       mouthRef.current.scale.x = isRelieved ? 1.25 : currentScene === 1 && sceneTime > 11 ? 0.85 : 1.0;
@@ -340,25 +339,25 @@ export const StylizedCharacter = React.forwardRef(function StylizedCharacter({ p
     }
     const blinkClose = blinkTimer.current < 0.13 ? 1 : 0;
     if (leftEyelidRef.current && rightEyelidRef.current) {
-      leftEyelidRef.current.scale.y = THREE.MathUtils.lerp(leftEyelidRef.current.scale.y, blinkClose ? 1.0 : 0.05, 0.45);
-      rightEyelidRef.current.scale.y = THREE.MathUtils.lerp(rightEyelidRef.current.scale.y, blinkClose ? 1.0 : 0.05, 0.45);
+      leftEyelidRef.current.scale.y = dampVal(leftEyelidRef.current.scale.y, blinkClose ? 1.0 : 0.05, 22.0, dt);
+      rightEyelidRef.current.scale.y = dampVal(rightEyelidRef.current.scale.y, blinkClose ? 1.0 : 0.05, 22.0, dt);
     }
 
-    // Hair strands swaying in storm wind
+    // Gentle hair breeze (calm, never jittering)
     if (bangsGroupRef.current) {
-      bangsGroupRef.current.rotation.z = Math.sin(t * 4.2) * 0.035 + 0.02;
-      bangsGroupRef.current.rotation.x = Math.cos(t * 3.4) * 0.025;
+      bangsGroupRef.current.rotation.z = phoneFocusStable ? 0.015 : Math.sin(t * 1.9) * 0.018 + 0.015;
+      bangsGroupRef.current.rotation.x = phoneFocusStable ? 0 : Math.cos(t * 1.5) * 0.012;
     }
     if (backHairGroupRef.current) {
-      backHairGroupRef.current.rotation.z = Math.sin(t * 3.8 + 0.8) * 0.045 + 0.03;
-      backHairGroupRef.current.rotation.x = 0.06 + Math.sin(t * 4.5) * 0.03;
+      backHairGroupRef.current.rotation.z = phoneFocusStable ? 0.02 : Math.sin(t * 1.7 + 0.8) * 0.022 + 0.02;
+      backHairGroupRef.current.rotation.x = phoneFocusStable ? 0.04 : 0.05 + Math.sin(t * 2.0) * 0.015;
     }
 
-    // Left arm: shields rain (8..13.5s), taps edge near bottom of phone (18..21.5s) without covering screen
+    // Left arm: shields rain (8..13.5s), taps edge near bottom of phone (18..20.5s), then settles steadily
     if (leftShoulderRef.current && leftElbowRef.current) {
       const shield = currentScene === 1 && sceneTime > 8.0 && sceneTime < 13.5;
-      const tapPhone = currentScene === 1 && sceneTime >= 18.2 && sceneTime <= 21.5;
-      const tapPulse = tapPhone ? Math.sin(t * 4.2) * 0.05 : 0;
+      const tapPhone = currentScene === 1 && sceneTime >= 18.0 && sceneTime <= 20.5;
+      const tapPulse = tapPhone ? Math.sin(t * 3.2) * 0.035 : 0;
 
       let lShoulderX = stride * 0.45;
       let lShoulderZ = 0.1;
@@ -370,24 +369,23 @@ export const StylizedCharacter = React.forwardRef(function StylizedCharacter({ p
         lShoulderZ = 0.24;
         lElbowX = -1.22;
       } else if (tapPhone) {
-        // Reaches near lower edge without obstructing display
         lShoulderX = -0.44 + tapPulse;
         lShoulderZ = -0.24;
         lElbowX = -1.02 - tapPulse;
         lElbowY = -0.42;
       }
 
-      leftShoulderRef.current.rotation.x = THREE.MathUtils.lerp(leftShoulderRef.current.rotation.x, lShoulderX, 0.08);
-      leftShoulderRef.current.rotation.z = THREE.MathUtils.lerp(leftShoulderRef.current.rotation.z, lShoulderZ, 0.08);
-      leftElbowRef.current.rotation.x = THREE.MathUtils.lerp(leftElbowRef.current.rotation.x, lElbowX, 0.08);
-      leftElbowRef.current.rotation.y = THREE.MathUtils.lerp(leftElbowRef.current.rotation.y, lElbowY, 0.08);
+      leftShoulderRef.current.rotation.x = dampVal(leftShoulderRef.current.rotation.x, lShoulderX, 7.0, dt);
+      leftShoulderRef.current.rotation.z = dampVal(leftShoulderRef.current.rotation.z, lShoulderZ, 7.0, dt);
+      leftElbowRef.current.rotation.x = dampVal(leftElbowRef.current.rotation.x, lElbowX, 7.0, dt);
+      leftElbowRef.current.rotation.y = dampVal(leftElbowRef.current.rotation.y, lElbowY, 7.0, dt);
     }
 
-    // Right arm: pocket reach (13.8..16s) -> raises phone squarely to chest/eye view for clear reading
+    // Right arm: pocket reach (13.8..16s) -> raises phone squarely and locks steadily
     const reachingPocket = currentScene === 1 && sceneTime >= 13.8 && sceneTime < 16.0;
     const holdPhone = (phoneTakenOut && currentScene <= 2) || currentScene === 8;
     const targetDraw = holdPhone ? 1 : 0;
-    phoneDrawBlend.current = THREE.MathUtils.lerp(phoneDrawBlend.current, targetDraw, 0.08);
+    phoneDrawBlend.current = dampVal(phoneDrawBlend.current, targetDraw, 7.5, dt);
     const draw = phoneDrawBlend.current;
 
     if (rightShoulderRef.current && rightElbowRef.current && rightWristRef.current) {
@@ -405,17 +403,17 @@ export const StylizedCharacter = React.forwardRef(function StylizedCharacter({ p
         rWristX = -0.15;
       }
 
-      rightShoulderRef.current.rotation.x = THREE.MathUtils.lerp(rightShoulderRef.current.rotation.x, rShoulderX, 0.11);
-      rightShoulderRef.current.rotation.z = THREE.MathUtils.lerp(rightShoulderRef.current.rotation.z, rShoulderZ, 0.11);
-      rightElbowRef.current.rotation.x = THREE.MathUtils.lerp(rightElbowRef.current.rotation.x, rElbowX, 0.11);
-      rightElbowRef.current.rotation.y = THREE.MathUtils.lerp(rightElbowRef.current.rotation.y, rElbowY, 0.11);
-      rightWristRef.current.rotation.x = THREE.MathUtils.lerp(rightWristRef.current.rotation.x, rWristX, 0.11);
+      rightShoulderRef.current.rotation.x = dampVal(rightShoulderRef.current.rotation.x, rShoulderX, 9.0, dt);
+      rightShoulderRef.current.rotation.z = dampVal(rightShoulderRef.current.rotation.z, rShoulderZ, 9.0, dt);
+      rightElbowRef.current.rotation.x = dampVal(rightElbowRef.current.rotation.x, rElbowX, 9.0, dt);
+      rightElbowRef.current.rotation.y = dampVal(rightElbowRef.current.rotation.y, rElbowY, 9.0, dt);
+      rightWristRef.current.rotation.x = dampVal(rightWristRef.current.rotation.x, rWristX, 9.0, dt);
     }
 
     if (phoneMountRef.current) {
       const vib =
-        phoneTakenOut && sceneTime >= 16 && sceneTime < 17.5
-          ? Math.sin(t * 58) * 0.003
+        phoneTakenOut && sceneTime >= 16.0 && sceneTime < 16.9
+          ? Math.sin(t * 48) * 0.002
           : 0;
       phoneMountRef.current.position.x = 0.036 + vib;
       phoneMountRef.current.visible = draw > 0.12 || reachingPocket;

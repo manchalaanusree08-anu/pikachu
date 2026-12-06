@@ -16,11 +16,12 @@ function hubLocalToWorld(lx, ly, lz, out) {
 }
 
 /**
- * Smooth frame-rate independent exponential damping helper.
+ * Smooth frame-rate independent exponential damping helper with exact convergence snap.
  */
 function dampVec3(current, target, lambda, dt) {
+  if (dt <= 0) return;
   const alpha = 1 - Math.exp(-lambda * dt);
-  if (current.distanceToSquared(target) < 1e-7) {
+  if (current.distanceToSquared(target) < 1e-6) {
     current.copy(target);
   } else {
     current.lerp(target, alpha);
@@ -28,8 +29,9 @@ function dampVec3(current, target, lambda, dt) {
 }
 
 /**
- * Unified 9-scene cinematic camera controller with rock-steady damping
- * and zero artificial sine shake or competing GSAP timelines.
+ * Unified 9-scene cinematic camera controller.
+ * Synchronizes world matrices before reading moving targets and settles cleanly
+ * at stationary shots with zero artificial oscillation.
  */
 export function CameraRig({ phoneRef }) {
   const { camera } = useThree();
@@ -39,6 +41,7 @@ export function CameraRig({ phoneRef }) {
   const desiredPos = useMemo(() => new THREE.Vector3(), []);
   const desiredLook = useMemo(() => new THREE.Vector3(), []);
   const tempLookStart = useMemo(() => new THREE.Vector3(), []);
+  const tempClosePos = useMemo(() => new THREE.Vector3(), []);
   const phoneWorldPos = useMemo(() => new THREE.Vector3(), []);
   const phoneWorldQuat = useMemo(() => new THREE.Quaternion(), []);
   const phoneNormal = useMemo(() => new THREE.Vector3(), []);
@@ -77,13 +80,12 @@ export function CameraRig({ phoneRef }) {
     const dt = Math.min(delta, 0.05);
     const state = useSimulationStore.getState();
 
-    // SCENE 1: Flood -> Character -> Smartphone Draw -> Clear Smartphone Angle
+    // SCENE 1: Flood -> Character -> Smartphone Draw -> Rock-Steady Smartphone Angle
     if (state.currentScene === 1) {
       state.advanceScene1Time(dt);
       const t = useSimulationStore.getState().sceneTime;
 
       if (t < 7.5) {
-        // Wide establishing aerial push-in over flooded town
         const p = THREE.MathUtils.smoothstep(t / 7.5, 0, 1);
         desiredPos.set(
           THREE.MathUtils.lerp(4.4, 1.65, p),
@@ -92,7 +94,6 @@ export function CameraRig({ phoneRef }) {
         );
         desiredLook.set(0.15, THREE.MathUtils.lerp(1.1, 1.58, p), THREE.MathUtils.lerp(-4.5, 0.25, p));
       } else if (t < 17.8) {
-        // Medium character shot -> facial close-up -> pocket reach & phone lift
         const p = THREE.MathUtils.smoothstep((t - 7.5) / 4.2, 0, 1);
         desiredPos.set(
           THREE.MathUtils.lerp(1.65, -0.56, p),
@@ -101,25 +102,26 @@ export function CameraRig({ phoneRef }) {
         );
         desiredLook.set(0.14, THREE.MathUtils.lerp(1.58, 1.72, p), 0.3);
       } else {
-        // Shot 3: Clear front-angled / over-the-shoulder close-up facing the smartphone screen squarely
         const p = THREE.MathUtils.smoothstep((t - 17.8) / 3.2, 0, 1);
         if (phoneRef?.current) {
+          // Ensure world matrices reflect this frame's character update before reading
+          phoneRef.current.updateWorldMatrix(true, false);
           phoneRef.current.getWorldPosition(phoneWorldPos);
           phoneRef.current.getWorldQuaternion(phoneWorldQuat);
           phoneNormal.set(0, 0, 1).applyQuaternion(phoneWorldQuat).normalize();
           phoneUp.set(0, 1, 0).applyQuaternion(phoneWorldQuat).normalize();
           phoneRight.set(1, 0, 0).applyQuaternion(phoneWorldQuat).normalize();
 
-          const closePos = phoneWorldPos
-            .clone()
+          tempClosePos
+            .copy(phoneWorldPos)
             .addScaledVector(phoneNormal, 0.34)
             .addScaledVector(phoneRight, -0.05)
             .addScaledVector(phoneUp, 0.02);
 
           desiredPos.set(
-            THREE.MathUtils.lerp(-0.56, closePos.x, p),
-            THREE.MathUtils.lerp(1.8, closePos.y, p),
-            THREE.MathUtils.lerp(-0.82, closePos.z, p),
+            THREE.MathUtils.lerp(-0.56, tempClosePos.x, p),
+            THREE.MathUtils.lerp(1.8, tempClosePos.y, p),
+            THREE.MathUtils.lerp(-0.82, tempClosePos.z, p),
           );
           tempLookStart.set(0.14, 1.72, 0.3);
           desiredLook.lerpVectors(tempLookStart, phoneWorldPos, p);
@@ -137,6 +139,7 @@ export function CameraRig({ phoneRef }) {
 
     // SCENE 2: Camera Enters Physical Phone Screen -> Tracks LoRa Packet
     if (state.currentScene === 2 && phoneRef?.current) {
+      phoneRef.current.updateWorldMatrix(true, false);
       phoneRef.current.getWorldPosition(phoneWorldPos);
       phoneRef.current.getWorldQuaternion(phoneWorldQuat);
 
@@ -202,12 +205,13 @@ export function CameraRig({ phoneRef }) {
       return;
     }
 
-    // SCENE 4: Earth-to-Space Ascent & Orbiting LEO Constellation
+    // SCENE 4: Earth-to-Space Ascent & Smooth Settled Orbital Framing
     if (state.currentScene === 4) {
       state.advanceScene4Time(dt);
       const t4 = useSimulationStore.getState().scene4Time;
       const ascend = Math.min(t4 / 6.5, 1);
-      const orbitAngle = Math.max(0, t4 - 6.5) * 0.045;
+      const orbitGlide = THREE.MathUtils.smoothstep(Math.min(Math.max(0, t4 - 6.5) / 10.0, 1), 0, 1);
+      const orbitAngle = orbitGlide * 0.36;
 
       if (ascend < 1) {
         const p = THREE.MathUtils.smoothstep(ascend, 0, 1);
@@ -245,7 +249,7 @@ export function CameraRig({ phoneRef }) {
       return;
     }
 
-    // SCENE 6: Rescue Coordination Centre (smooth one-way settle, stops cleanly)
+    // SCENE 6: Rescue Coordination Centre
     if (state.currentScene === 6) {
       state.advanceScene6Time(dt);
       const t6 = useSimulationStore.getState().scene6Time;
@@ -278,7 +282,7 @@ export function CameraRig({ phoneRef }) {
       return;
     }
 
-    // SCENE 8: Character Reads Relief Notification on Smartphone (rock-steady close-up)
+    // SCENE 8: Character Reads Relief Notification on Smartphone
     if (state.currentScene === 8) {
       state.advanceScene8Time(dt);
       const t8 = useSimulationStore.getState().scene8Time;

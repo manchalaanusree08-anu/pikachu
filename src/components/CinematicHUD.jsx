@@ -1,13 +1,4 @@
 import React, { useEffect, useRef } from 'react';
-import {
-  RotateCcw,
-  RefreshCw,
-  Subtitles,
-  Info,
-  ArrowRight,
-  Smartphone,
-  AlertTriangle,
-} from 'lucide-react';
 import { useSimulationStore } from '../store/simulationStore';
 import { SCENES, SIM_STATES } from '../simulation/stateMachine';
 import { soundEngine } from '../audio/soundEngine';
@@ -70,24 +61,12 @@ export function CinematicTopBar() {
 }
 
 export function CinematicBottomBar() {
-  const currentScene = useSimulationStore((s) => s.currentScene);
-  const phoneTakenOut = useSimulationStore((s) => s.phoneTakenOut);
   const isMuted = useSimulationStore((s) => s.isMuted);
   const narrationEnabled = useSimulationStore((s) => s.narrationEnabled);
   const captionsEnabled = useSimulationStore((s) => s.captionsEnabled);
   const caption = useSimulationStore((s) => s.caption);
 
-  const toggleCaptions = useSimulationStore((s) => s.toggleCaptions);
-  const replayCurrentScene = useSimulationStore((s) => s.replayCurrentScene);
-  const restartScenario = useSimulationStore((s) => s.restartScenario);
-  const inspectSmartphone = useSimulationStore((s) => s.inspectSmartphone);
-  const launchToSatelliteScene = useSimulationStore((s) => s.launchToSatelliteScene);
-  const setArchitectureModalOpen = useSimulationStore((s) => s.setArchitectureModalOpen);
-  const setFailureLabOpen = useSimulationStore((s) => s.setFailureLabOpen);
-
-  const toolbarRef = useRef(null);
-
-  // Preserve internal audio & narration state sync without cluttering the visible HUD
+  // Preserve internal audio & narration state sync
   useEffect(() => {
     soundEngine.setMuted(isMuted);
   }, [isMuted]);
@@ -98,148 +77,13 @@ export function CinematicBottomBar() {
     }
   }, [caption?.text, narrationEnabled, isMuted]);
 
-  useEffect(() => {
-    const bar = toolbarRef.current;
-    if (!bar || 'focusGroup' in HTMLElement.prototype) return;
-
-    const items = Array.from(bar.querySelectorAll('button'));
-    items.forEach((b, i) => {
-      b.tabIndex = i === 0 ? 0 : -1;
-    });
-
-    const onFocusIn = (e) => {
-      if (items.includes(e.target)) {
-        items.forEach((b) => {
-          b.tabIndex = b === e.target ? 0 : -1;
-        });
-      }
-    };
-
-    const onKeyDown = (e) => {
-      const idx = items.indexOf(document.activeElement);
-      if (idx === -1) return;
-      let nextIdx = idx;
-      if (e.key === 'ArrowRight') nextIdx = (idx + 1) % items.length;
-      else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + items.length) % items.length;
-      else if (e.key === 'Home') nextIdx = 0;
-      else if (e.key === 'End') nextIdx = items.length - 1;
-      else return;
-      e.preventDefault();
-      items[nextIdx].focus();
-    };
-
-    bar.addEventListener('focusin', onFocusIn);
-    bar.addEventListener('keydown', onKeyDown);
-    return () => {
-      bar.removeEventListener('focusin', onFocusIn);
-      bar.removeEventListener('keydown', onKeyDown);
-    };
-  }, []);
+  if (!captionsEnabled || !caption?.text) return null;
 
   return (
     <div className="hud-bottom">
-      {captionsEnabled && caption?.text && (
-        <div className="caption-box" role="region" aria-label="Story captions" aria-live="polite">
-          <span className="caption-speaker">{caption.speaker}</span>
-          <p className="caption-text">{caption.text}</p>
-        </div>
-      )}
-
-      <div
-        ref={toolbarRef}
-        className="controls-toolbar sim-hud-interactive"
-        role="toolbar"
-        aria-label="Simulation story controls"
-      >
-        {currentScene === 1 && phoneTakenOut && (
-          <button
-            type="button"
-            className="hud-btn primary"
-            onClick={() => {
-              soundEngine.startRainAmbience();
-              soundEngine.playUiTap();
-              inspectSmartphone();
-            }}
-          >
-            <Smartphone size={14} aria-hidden="true" />
-            <span>Continue</span>
-            <ArrowRight size={14} aria-hidden="true" />
-          </button>
-        )}
-
-        {currentScene === 3 && (
-          <button
-            type="button"
-            className="hud-btn primary"
-            onClick={() => {
-              soundEngine.playSosTransmission();
-              launchToSatelliteScene();
-            }}
-          >
-            <span>Continue</span>
-            <ArrowRight size={14} aria-hidden="true" />
-          </button>
-        )}
-
-        <button
-          type="button"
-          className="hud-btn"
-          onClick={() => {
-            soundEngine.startRainAmbience();
-            soundEngine.playUiTap();
-            replayCurrentScene();
-          }}
-        >
-          <RotateCcw size={14} aria-hidden="true" />
-          <span>Replay Scene</span>
-        </button>
-
-        <button
-          type="button"
-          className="hud-btn"
-          onClick={() => {
-            soundEngine.startRainAmbience();
-            soundEngine.playUiTap();
-            restartScenario();
-          }}
-        >
-          <RefreshCw size={14} aria-hidden="true" />
-          <span>Restart Experience</span>
-        </button>
-
-        <button
-          type="button"
-          className="hud-btn"
-          aria-pressed={captionsEnabled}
-          onClick={toggleCaptions}
-        >
-          <Subtitles size={14} aria-hidden="true" />
-          <span>Captions</span>
-        </button>
-
-        <button
-          type="button"
-          className="hud-btn"
-          onClick={() => {
-            soundEngine.playUiTap();
-            setFailureLabOpen(true);
-          }}
-        >
-          <AlertTriangle size={14} color="#ebb86c" aria-hidden="true" />
-          <span>Failure Simulation</span>
-        </button>
-
-        <button
-          type="button"
-          className="hud-btn"
-          onClick={() => {
-            soundEngine.playUiTap();
-            setArchitectureModalOpen(true);
-          }}
-        >
-          <Info size={14} aria-hidden="true" />
-          <span>Architecture</span>
-        </button>
+      <div className="caption-box" role="region" aria-label="Story captions" aria-live="polite">
+        <span className="caption-speaker">{caption.speaker}</span>
+        <p className="caption-text">{caption.text}</p>
       </div>
     </div>
   );

@@ -124,9 +124,12 @@ function createEarthTextures() {
 
 function LeoSatelliteModel({ sat, isSelected, linkAvailable, onSelect, positionRef }) {
   const groupRef = useRef();
+  const orbitClock = useRef(0);
 
-  useFrame((state) => {
-    const t = state.clock.elapsedTime * 0.22 + sat.phaseOffset;
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    orbitClock.current += dt;
+    const t = orbitClock.current * 0.22 + sat.phaseOffset;
     const r = 3.28 + (sat.altitudeKm - 528) * 0.005;
     const inc = THREE.MathUtils.degToRad(sat.inclination);
     const x = Math.cos(t) * r;
@@ -249,12 +252,13 @@ export function SatelliteScene() {
 
   useFrame((state, delta) => {
     if (!visible) return;
+    const dt = Math.min(delta, 0.05);
 
     if (earthRef.current) {
-      earthRef.current.rotation.y += delta * 0.035;
+      earthRef.current.rotation.y += dt * 0.035;
     }
     if (cloudsRef.current) {
-      cloudsRef.current.rotation.y += delta * 0.052;
+      cloudsRef.current.rotation.y += dt * 0.052;
     }
 
     if (earthRef.current && packetRef.current) {
